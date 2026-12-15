@@ -1,7 +1,7 @@
 /*
 E3用のweb-bml初期化処理。
 
-js/web_bml.js (https://github.com/nanamitm/web-bml/tree/edcb/xtne6f-fixes のbundle)
+js/web_bml.js (https://github.com/nanaka5437/web-bml/tree/edcb/xtne6f-fixes のbundle)
 を読み込んだ後に実行する。旧web_bml_play_ts.js (xtne6f/web-bmlのplay-ts) と同じ
 グローバル関数を定義するため、ts-loader.jsからの呼び出し方は変わらない。
 

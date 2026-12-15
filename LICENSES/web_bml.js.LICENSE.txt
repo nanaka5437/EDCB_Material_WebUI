@@ -1,4 +1,4 @@
-The attached "web_bml.js" ( https://github.com/nanamitm/web-bml/tree/edcb/xtne6f-fixes ,
+The attached "web_bml.js" ( https://github.com/nanaka5437/web-bml/tree/edcb/xtne6f-fixes ,
 xtne6f/web-bml 46f3892 with bug fixes) can be built with the following command:
 
 $ npm ci && npm run build && npm -w bundle run build
