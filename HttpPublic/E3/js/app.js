@@ -4530,13 +4530,15 @@ document.addEventListener('alpine:init', () => {
 
         data.body.forEach((v, i) => {
           // 型やチェックボックス条件の事前判定
+          // 次の項目が sub===3 になるかどうかの判定 (Lua: sub<2 and next.sub==3)
+          const check = typeof v.def === 'boolean' || v.sub < 2 && data.body[i + 1]?.sub === 3;
           const item = {
             ...v,
             index: i+1, // name属性（k-i, c-i, v-i）で使う元のインデックスを保持
             defType: typeof v.def,
-            // 次の項目が sub===3 になるかどうかの判定 (Lua: sub<2 and next.sub==3)
-            check: typeof v.def === 'boolean' || v.sub < 2 && data.body[i + 1] && data.body[i + 1].sub === 3,
-            checked: v.val !== '0' && v.val !== '',
+            check,
+            // チェックボックスのない項目は常に入力できるようにする
+            checked: !check || v.val !== '0' && v.val !== '',
             children: [] // 子要素を格納する配列を用意
           };
 
