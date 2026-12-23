@@ -717,6 +717,7 @@ document.addEventListener('alpine:init', () => {
       window.addEventListener('resize', () => {
         this.player.setbmlBrowserSize();
       });
+      document.addEventListener('fullscreenchange', () => this.player.onFullscreenChange());
 
       let lastScrollTop = 0;
       this.$main.addEventListener('scroll', () => {
@@ -3880,18 +3881,22 @@ document.addEventListener('alpine:init', () => {
         //*/
       },
       toggleFullscreen() {
-        const player = document.getElementById('player');
-        if (!document.fullscreenElement) {
-          this.$refs.playerWrapper.requestFullscreen().catch(err => console.error(err));
-          screen.orientation.lock('landscape');
+        if (document.fullscreenElement) document.exitFullscreen();
+        else this.$refs.playerWrapper.requestFullscreen().catch(err => console.error(err));
+      },
+      // Escキーなど、ボタン以外の操作で終了した場合もここで反映する
+      onFullscreenChange() {
+        const isFullscreen = !!document.fullscreenElement;
+        if (this.isFullscreen === isFullscreen) return;
+        this.isFullscreen = isFullscreen;
+        if (isFullscreen) {
+          // 画面の向きの固定に対応していない環境もある
+          screen.orientation?.lock?.('landscape')?.catch(() => {});
           this.lastShowSidePanel = this.showSidePanel;
           this.showSidePanel = false;
-          this.isFullscreen = true;
         } else {
-          screen.orientation.unlock();
-          document.exitFullscreen();
+          screen.orientation?.unlock?.();
           this.showSidePanel = this.lastShowSidePanel;
-          this.isFullscreen = false;
         }
         this.moveRemocon();
       },
