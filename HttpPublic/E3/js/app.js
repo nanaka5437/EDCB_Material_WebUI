@@ -1333,8 +1333,7 @@ document.addEventListener('alpine:init', () => {
         this.epg.toolbarActive = true;
         // タブ選択の同期
         const tab = parseInt(this.params.tab);
-        if (!isNaN(tab)) this.setNetwork(tab);
-        else this.setNetwork(1);
+        this.epg.activeNetwork = isNaN(tab) ? 1 : tab;
 
         // 放送日付の基準（4時を境界とする）
         let base = new Date(this.now);
@@ -2571,6 +2570,7 @@ document.addEventListener('alpine:init', () => {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', index);
       history.pushState(null, '', url.toString());
+      this.routeUrl = window.location.href;
       this.epg.activeNetwork = index;
       this.updateParams();
       if (this.params.date === undefined) {
@@ -2624,6 +2624,7 @@ document.addEventListener('alpine:init', () => {
       if (hour !== undefined && hour !== null) url.searchParams.set('hour', hour);
       else url.searchParams.delete('hour');
       history.pushState(null, '', url.toString());
+      this.routeUrl = window.location.href;
       this.updateParams();
       this.loadAll();
     },
