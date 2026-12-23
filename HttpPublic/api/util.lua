@@ -2043,11 +2043,17 @@ function ParseAndKey(andKey)
 end
 
 function ParseNotKey(notKey)
-  local r={}
-  r.note=notKey:match('^:note:(.-　)') or notKey:match('^:note:([^ ]* ?)')
-  r.notKey=notKey:sub(r.note and #r.note+7 or 1)
-  r.note=(r.note or ''):gsub('　',''):gsub(' ',''):gsub('\\s',' '):gsub('\\m','　'):gsub('\\\\','\\')
-  return r
+  local note=notKey:match('^:note:(.*)$')
+  if not note then return {note='',notKey=notKey} end
+  --最初の空白(半角または全角)までがメモ
+  local first,last=note:find(' ',1,true)
+  local wideFirst,wideLast=note:find('　',1,true)
+  if wideFirst and (not first or wideFirst<first) then first,last=wideFirst,wideLast end
+  notKey=''
+  if first then
+    note,notKey=note:sub(1,first-1),note:sub(last+1)
+  end
+  return {note=note:gsub('\\(.)',{s=' ',m='　',['\\']='\\'}),notKey=notKey}
 end
 
 function GetServiceName(v)
