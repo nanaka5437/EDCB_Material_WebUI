@@ -771,10 +771,12 @@ document.addEventListener('alpine:init', () => {
       const connection = navigator.connection;
       if (connection) {
         const updateDataSaver = () => {
+          const quality = this.player.quality;
           this.isCellular = connection.type === 'cellular';
           this.dataSaver = this.sets.dataSaver && this.isCellular;
           toggleSSE();
-          this.player.toggleQuality();
+          // changeは速度の推定値が変わるだけでも発生する
+          if (this.player.quality !== quality) this.player.toggleQuality();
         }
         updateDataSaver();
         this.$watch('sets.dataSaver', () => updateDataSaver());
