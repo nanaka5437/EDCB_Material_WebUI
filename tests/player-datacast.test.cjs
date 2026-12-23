@@ -46,8 +46,8 @@ test('new native caption renderers preserve both OFF and ON settings', async()=>
  for(const enabled of [false,true]){
   const start=appSource.indexOf('\n    player: {'),end=appSource.indexOf('\n    nvram:',start);
   const p=vm.runInNewContext(`({${appSource.slice(start,end)}}).player`,{config:{xcode:[]},Alpine:{raw:x=>x},URLSearchParams,
-   document:{createElement:()=>({canPlayType:()=> 'maybe'})},console});
-  p.video={setAttribute(){}};p.set={cap:enabled};
+   document:{createElement:()=>({canPlayType:()=> 'maybe'})},setTimeout(){},console});
+  p.video={setAttribute(){}};p.set={cap:enabled};p.$refs={};
   p.vid={reset(){},destroyHls(){},createCap(){this.cap={isShowing:true,show(){this.isShowing=true;},hide(){this.isShowing=false;}};},loadSubData(){}};
   p.chap={reset(){},setChapters:()=>[[],[]]};
   p.app={ROOT:'',ctok:{xcode:'x'},$refs:{},isPage:()=>true,fetch:async()=>({ok:true,json:async()=>({name:'movie.mp4',path:'video/movie.mp4',public:true})})};

@@ -3613,6 +3613,10 @@ document.addEventListener('alpine:init', () => {
         if (!this.vid) return;
         this.video.setAttribute('ctok', this.app.ctok.view);
         this.live = true;
+        // 画面側の要素が消えるため、ビデオに戻ったときに作り直す
+        if (this.chap) Alpine.raw(this.chap).destroy();
+        this.chap = null;
+        this.thumb = null;
         Alpine.raw(this.vid).reset();
         Alpine.raw(this.vid).loadSource(`${this.app.ROOT}api/view?n=${this.set.nwtv}&id=${id}`);
         this.isLoading = true;
@@ -3629,6 +3633,9 @@ document.addEventListener('alpine:init', () => {
         this.live = false;
         this.videoInfo = null;
         this.skips = [];
+        // ライブ視聴から切り替えたときは未作成
+        this.thumbInit();
+        this.chapterInit();
 
         let fname;
         let canPlay;
@@ -3649,9 +3656,7 @@ document.addEventListener('alpine:init', () => {
             this.videoInfo = info;
             fname = info.path;
             canPlay = document.createElement('video').canPlayType(`video/${fname.match(/[^\.]*$/)}`).length > 0;
-            Alpine.raw(this.chap).reset();
-            const [chap, skips] = Alpine.raw(this.chap).setChapters(info.chapters, info.meta?.duration);
-            this.skips = skips;
+            this.applyChapters();
           } catch (e) {
             if (!current()) return;
             console.error(e);
@@ -4023,6 +4028,7 @@ document.addEventListener('alpine:init', () => {
       videoInit() {
         if (this.chap) Alpine.raw(this.chap).destroy();
         this.chap = null;
+        this.thumb = null;
         if (this.vid) Alpine.raw(this.vid).destroy();
         if (!this.$refs.video) {
           setTimeout(() => this.videoInit(), 100);
@@ -4083,13 +4089,10 @@ document.addEventListener('alpine:init', () => {
         if (this.params.id) this.loadLive(this.params.id);
         else if (this.params.recid || this.params.rid || this.params.h) this.loadVideo(this.params);
 
-        if (!this.live) {
-          this.thumbInit();
-          this.chapterInit();
-        }
         this.resetControlTimeout();
       },
       thumbInit() {
+        if (this.thumb || this.live || !this.vid) return;
         if (!this.$refs.thumb) {
           setTimeout(() => this.thumbInit(), 100);
           return;
@@ -4097,14 +4100,22 @@ document.addEventListener('alpine:init', () => {
         this.thumb = new TsThumb(`${this.app.ROOT}api/grabber`, this.$refs.thumb, this.$refs.video);
       },
       chapterInit() {
+        if (this.chap || this.live || !this.vid) return;
         if (!this.$refs.chap) {
           setTimeout(() => this.chapterInit(), 100);
           return;
         }
-        if (this.chap) Alpine.raw(this.chap).destroy();
         const chap = new chapterTvt(this.$refs.video);
         this.chap = chap;
         chap.setSeek = val => this.seek(val);
+        this.applyChapters();
+      },
+      // チャプターの作成と動画情報の取得は、どちらが先に終わるか決まっていない
+      applyChapters() {
+        if (!this.chap || !this.videoInfo) return;
+        const chap = Alpine.raw(this.chap);
+        chap.reset();
+        this.skips = chap.setChapters(this.videoInfo.chapters, this.videoInfo.meta?.duration)[1];
       }
     },
 
