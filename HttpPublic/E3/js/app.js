@@ -3705,8 +3705,6 @@ document.addEventListener('alpine:init', () => {
         Alpine.raw(this.vid).reset();
         if (this.chap) Alpine.raw(this.chap).reset();
         if (this.thumb) Alpine.raw(this.thumb).reset();
-        if (window.location.search) history.replaceState(null, '', window.location.pathname + window.location.hash);
-        if (this.app) this.app.updateParams();
         if (this.app.$refs.meta) this.app.$refs.meta.src = '';
         this.videoInfo = null;
         this.isPlaying = false;
