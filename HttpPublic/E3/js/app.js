@@ -1120,14 +1120,17 @@ document.addEventListener('alpine:init', () => {
       this.loading = true;
       try {
         // サービス一覧とプリセットを同時に取得
-        const [serviceRes, presetRes] = await Promise.all([
-          this.fetch(`${this.ROOT}api/${this.pageMap['service'].api}?json=1`).then(r => r.json()),
-          this.fetch(`${this.ROOT}api/${this.pageMap['recpreset'].api}?json=1`).then(r => r.json())
-        ]);
+        const [services, presets] = await Promise.all(['service', 'recpreset'].map(async key => {
+          const res = await this.fetch(`${this.ROOT}api/${this.pageMap[key].api}?json=1`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          // EPGの読み込み中などは配列ではなくエラーが返る
+          if (!Array.isArray(data)) throw new Error(data?.err || 'Unexpected response');
+          return data;
+        }));
 
         if (!isCurrent()) return;
         this.allData.service.clear();
-        const services = serviceRes || [];
         services.forEach((s, i) => {
           const ni = this.getNetworkIndex(s.onid, s.partialReceptionFlag);
           const prev = services[i - 1];
@@ -1149,12 +1152,12 @@ document.addEventListener('alpine:init', () => {
         });
 
         this.allData.recpreset.clear();
-        (presetRes || []).forEach(p => this.allData.recpreset.set(this.getDataKey(p, 'recpreset'), p));
+        presets.forEach(p => this.allData.recpreset.set(this.getDataKey(p, 'recpreset'), p));
         this.lastUpdated.service = Date.now();
         this.lastUpdated.recpreset = Date.now();
 
         // キャッシュを更新
-        this.saveCache({ service: services, recpreset: presetRes || [] }, isCurrent);
+        this.saveCache({ service: services, recpreset: presets }, isCurrent);
         if (snackbar) this.snackbar.add('基礎データを更新しました');
       } catch (e) {
         if (!isCurrent()) return;
