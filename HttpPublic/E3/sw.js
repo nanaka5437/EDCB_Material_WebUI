@@ -1,4 +1,4 @@
-const CACHE_NAME = 'e3-pwa-cache-v22';
+const CACHE_NAME = 'e3-pwa-cache-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -77,6 +77,13 @@ self.addEventListener('notificationclick', event => {
   })());
 });
 
+// 応答が始まるまでの時間だけを制限する(本体の受信は打ち切らない)
+function fetchWithTimeout(request, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   const isLogoApi = url.pathname.includes('/api/logo');
@@ -111,7 +118,8 @@ self.addEventListener('fetch', (event) => {
           return cachedResponse; 
         }
 
-        const fetchPromise = fetch(event.request, { signal: AbortSignal.timeout(3000) }).then((response) => {
+        // キャッシュがなければ代わりに返すものがないため、時間を制限しない
+        const fetchPromise = (cachedResponse ? fetchWithTimeout(event.request, 3000) : fetch(event.request)).then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const responseToCache = response.clone();
             caches.open(CACHE_NAME).then((cache) => {
@@ -121,6 +129,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         }).catch((err) => {
+          if (!cachedResponse) throw err;
           console.warn('Background fetch failed:', err);
         });
 
@@ -130,20 +139,23 @@ self.addEventListener('fetch', (event) => {
   } else {
     // index.html, style.css, app.js などの独自ロジックはネットワーク優先(Network-First)
     event.respondWith(
-      fetch(event.request, { signal: AbortSignal.timeout(2000) })
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              const cleanUrl = url.origin + url.pathname;
-              cache.put(cleanUrl, responseToCache);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(event.request, { ignoreSearch: true });
-        })
+      caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) =>
+        (cachedResponse ? fetchWithTimeout(event.request, 2000) : fetch(event.request))
+          .then((response) => {
+            if (response && response.status === 200 && response.type === 'basic') {
+              const responseToCache = response.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                const cleanUrl = url.origin + url.pathname;
+                cache.put(cleanUrl, responseToCache);
+              });
+            }
+            return response;
+          })
+          .catch((err) => {
+            if (!cachedResponse) throw err;
+            return cachedResponse;
+          })
+      )
     );
   }
 });
