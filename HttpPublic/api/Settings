@@ -664,6 +664,13 @@ function SavePreset()
       end
       preset.recSetting=rs
     end
+    --個別マージンが無効のときは値が取得できないので、番号を振りなおす前に読んでおく
+    for i,v in ipairs(itemList) do
+      local id=v.id or found.id
+      local defName='REC_DEF'..(id>0 and id or '')
+      v.startMargin=edcb.GetPrivateProfile(defName,'StartMargine',0,srvIni)
+      v.endMargin=edcb.GetPrivateProfile(defName,'EndMargine',0,srvIni)
+    end
     local saveID=''
     for i,v in ipairs(itemList) do
       --IDを振りなおす
@@ -685,8 +692,8 @@ function SavePreset()
       edcb.WritePrivateProfile(defName,'SuspendMode',rs.suspendMode,srvIni)
       edcb.WritePrivateProfile(defName,'RebootFlag',rs.rebootFlag,srvIni)
       edcb.WritePrivateProfile(defName,'UseMargineFlag',not not (rs.startMargin and rs.endMargin),srvIni)
-      edcb.WritePrivateProfile(defName,'StartMargine',rs.startMargin or 0,srvIni)
-      edcb.WritePrivateProfile(defName,'EndMargine',rs.endMargin or 0,srvIni)
+      edcb.WritePrivateProfile(defName,'StartMargine',rs.startMargin or v.startMargin,srvIni)
+      edcb.WritePrivateProfile(defName,'EndMargine',rs.endMargin or v.endMargin,srvIni)
       edcb.WritePrivateProfile(defName,'ContinueRec',rs.continueRecFlag,srvIni)
       edcb.WritePrivateProfile(defName,'PartialRec',rs.partialRecFlag,srvIni)
       edcb.WritePrivateProfile(defName,'TunerID',rs.tunerID,srvIni)
