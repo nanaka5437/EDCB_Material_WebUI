@@ -1,5 +1,5 @@
-app='261128m'
-tsloader='261128a'
+app='261223a'
+tsloader='261223a'
 beer='5.0.3'
 mdc='1.1.4'
 alpine='3.15.12'
