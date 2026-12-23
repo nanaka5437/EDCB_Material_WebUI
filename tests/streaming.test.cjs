@@ -8,7 +8,7 @@ const appSource = fs.readFileSync(path.join(__dirname, '../HttpPublic/E3/js/app.
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { resolve, reject, promise }; }
 async function tick() { for (let i = 0; i < 12; i++) await Promise.resolve(); }
 function environment(attrs = [], native = false) {
-  const timers = new Map(), requests = [], events = [], loads = []; let sequence = 0;
+  const timers = new Map(), requests = [], events = [], loads = [], handlers = {}; let sequence = 0;
   const e = { dataset: { aribb24OptionJson: '%7B%7D' }, currentTime: 0,
     hasAttribute: a => attrs.includes(a), getAttribute: () => 'token',
     canPlayType: () => native ? 'maybe' : '', addEventListener() {},
@@ -16,8 +16,8 @@ function environment(attrs = [], native = false) {
     getContext: () => ({ configure() {} }) };
   class Hls {
     static isSupported() { return true; }
-    static Events = { MANIFEST_PARSED: 'manifest', FRAG_PARSING_METADATA: 'metadata' };
-    attachMedia() {} on() {} destroy() {} loadSource(src) { if (src) loads.push(src); }
+    static Events = { MANIFEST_PARSED: 'manifest', FRAG_PARSING_METADATA: 'metadata', BUFFER_APPENDED: 'appended' };
+    attachMedia() {} on(type, fn) { handlers[type] = fn; } destroy() {} loadSource(src) { if (src) loads.push(src); }
   }
   const context = { URL, URLSearchParams, Uint8Array, Event, AbortController, Hls,
     navigator: { userAgent: '', gpu: { requestAdapter: async () => ({ requestDevice: async () => ({ destroy() {} }) }), getPreferredCanvasFormat: () => 'bgra8unorm' } },
@@ -26,7 +26,7 @@ function environment(attrs = [], native = false) {
     aribb24js: { CanvasRenderer: class { detachMedia() {} attachMedia() {} } },
     setTimeout(fn) { const id = ++sequence; timers.set(id, fn); return id; }, clearTimeout(id) { timers.delete(id); },
     fetch(src, options) { const d = deferred(); requests.push({ src: String(src), options, ...d }); return d.promise; } };
-  return { e, context, timers, requests, loads, events,
+  return { e, context, timers, requests, loads, events, handlers,
     async runTimers() { const pending = [...timers.values()]; timers.clear(); for (const fn of pending) fn(); await tick(); } };
 }
 function hls(attrs = ['alwaysUseHls'], native = false, supported = true) {
@@ -219,4 +219,20 @@ test('reloading within the first second restarts from the beginning instead of a
 test('directly played files can seek back to the beginning', () => {
   const { loader, e } = hls([]); e.duration = 60;
   for (const value of ['0', 0.5, 1, 30]) { e.currentTime = 45; loader.setSeek(value); assert.equal(e.currentTime, Number(value)); }
+});
+
+test('a stream whose first picture is late starts from the buffered position', () => {
+  const at = (props, start = 1.06) => {
+    const { e, handlers } = hls();
+    Object.assign(e, { readyState: 1, seeking: false, buffered: { length: start === null ? 0 : 1, start: () => start } }, props);
+    handlers.appended?.();
+    return e.currentTime;
+  };
+  assert.equal(at({}), 1.06);
+  // 再生できる状態、シーク中、メタデータや映像の受信前は動かさない
+  assert.equal(at({ readyState: 4 }), 0);
+  assert.equal(at({ seeking: true }), 0);
+  assert.equal(at({ readyState: 0 }), 0);
+  assert.equal(at({}, null), 0);
+  assert.equal(at({ currentTime: 5 }), 5);
 });
