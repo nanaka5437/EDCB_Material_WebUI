@@ -173,12 +173,16 @@ elseif toggle then
   end
 end
 
-function ReserveID()
+--追加した予約のIDを取得。プログラム予約(eid=65535)は開始時刻も比べ、同じ条件なら最後に追加されたものとする
+function ReserveID(r)
+  local id=0
   for i,v in ipairs(edcb.GetReserveData()) do
-    if v.onid==onid and v.tsid==tsid and v.sid==sid and v.eid==eid then
-      return v.reserveID
+    if v.onid==r.onid and v.tsid==r.tsid and v.sid==r.sid and v.eid==r.eid and
+        (v.eid~=65535 or TimeWithZone(v.startTime)==TimeWithZone(r.startTime)) then
+      id=math.max(id,v.reserveID)
     end
   end
+  return id
 end
 
 if GetVarInt(mg.request_info.query_string,'json',0,1)==1 then
@@ -191,10 +195,12 @@ else
   ct:Append('<?xml version="1.0" encoding="UTF-8" ?><entry>')
   if done then
     edcb.htmlEscape=15
-    r=edcb.GetReserveData(add and ReserveID() or id)
+    r=edcb.GetReserveData(add and ReserveID(r) or id)
 
-    ct:Append('<success>予約を'..(add and '追加' or '変更')..'しました</success>'
-      ..'<reserveinfo><ID>'
+    ct:Append('<success>予約を'..(add and '追加' or '変更')..'しました</success>')
+    --直後に削除されるなどして見つからないこともある
+    if r then
+      ct:Append('<reserveinfo><ID>'
       ..r.reserveID..'</ID><title>'
       ..r.title..'</title><startDate>'
       ..string.format('%d/%02d/%02d</startDate><startTime>%02d:%02d:%02d</startTime><startDayOfWeek>',
@@ -210,6 +216,7 @@ else
       ..r.overlapMode..'</overlapMode>'
       ..XmlRecSetting(r.recSetting)
       ..'</reserveinfo>\r\n')
+    end
   else
     ct:Append(del and '<success>'..del..'</success>' or
               err and '<err>予約を'..(add and '追加' or change and '変更' or '削除')..'できませんでした</err><err>'..err..'</err>'

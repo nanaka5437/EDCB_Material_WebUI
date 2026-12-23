@@ -167,17 +167,19 @@ else
     index=GetVarInt(mg.request_info.query_string,'index',0) or 0
     count=GetVarInt(mg.request_info.query_string,'count',0) or 200
     countTo=math.min(index+count,#a)
-    service_name=GetServiceName(a[1]) or ''
+    service_names={}
 
     ct:Append('<entry><total>'..#a..'</total><index>'..index..'</index><count>'..math.max(countTo-index,0)..'</count><items>\r\n')
     for i=index+1,countTo do
       v=a[i]
+      key=v.onid..'-'..v.tsid..'-'..v.sid
+      service_names[key]=service_names[key] or GetServiceName(v) or ''
       ct:Append('<eventinfo><ONID>'
         ..v.onid..'</ONID><TSID>'
         ..v.tsid..'</TSID><SID>'
         ..v.sid..'</SID><eventID>'
         ..v.eid..'</eventID><service_name>'
-        ..service_name..'</service_name>')
+        ..service_names[key]..'</service_name>')
       if v.startTime then
         ct:Append(string.format('<startDate>%d/%02d/%02d</startDate><startTime>%02d:%02d:%02d</startTime><startDayOfWeek>',
                                       v.startTime.year, v.startTime.month, v.startTime.day, v.startTime.hour, v.startTime.min, v.startTime.sec)
