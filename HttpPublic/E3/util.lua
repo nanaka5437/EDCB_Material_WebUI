@@ -27,7 +27,8 @@ function GetAppConfig()
 
   local searchPresetList={}
   for i,v in ipairs(Split(edcb.GetPrivateProfile('search','list','',INI),',')) do
-    table.insert(searchPresetList,v)
+    --未設定のときは空文字列だけになる
+    if v~='' or i>1 then table.insert(searchPresetList,v) end
   end
 
   local minTime, maxTime = nil, nil
