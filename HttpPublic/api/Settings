@@ -182,8 +182,8 @@ function SaveBon()
   for i=0,10000 do
     local v=mg.get_var(post, 'bon', i)
     if not v then break end
-    local bon, count, epgCount = v:match('([^%-%s]+)%-(%d+)%-(%d+)')
-    if bon and count and epgCount then
+    local bon, count, epgCount = v:match('^(.+)%-(%d+)%-(%d+)$')
+    if bon and not bon:find('[%c%]]') then
       itemList[#itemList+1]={
         bon=bon,
         count=tonumber(count) or 0,
