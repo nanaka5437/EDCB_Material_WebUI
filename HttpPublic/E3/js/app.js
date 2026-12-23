@@ -3784,8 +3784,9 @@ document.addEventListener('alpine:init', () => {
         this.$refs.thumbWrapper.classList.remove('active');
       },
       setVolume(value) {
-        this.video.volume = parseFloat(value);
-        this.video.muted = this.set.volume === 0;
+        const volume = parseFloat(value);
+        this.video.volume = volume;
+        this.video.muted = volume === 0;
       },
       toggleMute() {
         this.video.muted = !this.set.isMuted;
