@@ -618,7 +618,8 @@ const hlsMixin = (Base = class {}) => class extends Base{
     this.#params.set('load', this.#createRandom());
     this.#onload();
   }
-  #reload(onload = ()=>{}, seek = this.#currentTime()){
+  // seekを省略すると現在位置から。1未満は割合として扱われるため秒単位に切り捨てる
+  #reload(onload = ()=>{}, seek = Math.floor(this.#currentTime())){
     if (!this.#e.initSrc) return;
     onload();
 
@@ -642,8 +643,15 @@ const hlsMixin = (Base = class {}) => class extends Base{
   }
 
   #setSeek(val, onload){
-    if (1 < val && this.#ofssec < val && val < this.#ofssec + this.#e.duration){
-      this.#e.currentTime = val - this.#ofssec;
+    val = Number(val);
+    if (!this.#e.initSrc){
+      // 変換なしの直接再生
+      this.#e.currentTime = val;
+      return;
+    }
+    // 倍速の配信は映像側の時間が短くなっている
+    if (1 < val && this.#ofssec < val && val < this.#ofssec + this.#e.duration * this.#fast){
+      this.#e.currentTime = (val - this.#ofssec) / this.#fast;
       return;
     }
     this.#reload(onload, val);
@@ -668,13 +676,15 @@ const hlsMixin = (Base = class {}) => class extends Base{
   #setFast(val, index, onload){
     super.setFast&&super.setFast(val, index);
 
+    // 現在位置は変更前の倍率で求める
+    const seek = Math.floor(this.#currentTime());
     if (val == 1) this.#params.delete('fast');
     else this.#params.set('fast', index);
 
     this.#fast = val;
     if (!this.#e.initSrc) this.#e.playbackRate = val;
 
-    this.#reload(onload);
+    this.#reload(onload, seek);
   }
   #canPlayType(s){
     if (/video\/mp2t/.test(s)) return 'maybe';
