@@ -644,6 +644,8 @@ function SavePreset()
               recSetting={}
             }
             itemList[#itemList+1]=preset
+          else
+            message='プリセット名が正しくありません'
           end
         else
           presetID=nil
@@ -656,7 +658,10 @@ function SavePreset()
     if preset then
       --追加または変更
       local rs=GetRecSetting(post)
-      if not rs then return end
+      if not rs then
+        message='録画設定が正しくありません'
+        return
+      end
       preset.recSetting=rs
     end
     local saveID=''
