@@ -143,7 +143,7 @@ function player() {
     document: { createElement: () => ({ canPlayType: () => '' }) } });
   p.vid = { reset() {}, destroy() {}, loadSource: src => s.loads.push(src) };
   p.video = { setAttribute() {} }; p.chap = { reset() {}, destroy() {}, setChapters: () => [[], []] };
-  p.set = { nwtv: 0 };
+  p.set = { nwtv: 0 }; p.$refs = {};
   p.app = { ROOT: '', page: '#watch', params: {}, ctok: { xcode: 'xcode', view: 'view' }, $refs: {},
     isPage(page) { return this.page === page; }, fetch: s.context.fetch, updateParams() {} };
   return { ...s, player: p };
