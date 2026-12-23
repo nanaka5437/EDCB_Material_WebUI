@@ -487,6 +487,7 @@ const hlsMixin = (Base = class {}) => class extends Base{
     this.#e.addEventListener('loadedmetadata', () => {
       // 映像の幅と高さが0なら音声のみとみなす
       if (this.#e.videoWidth === 0 && this.#e.videoHeight === 0) this.#poster('SOUND ONLY');
+      this.#skipStartGap();
     });
   }
 
@@ -527,6 +528,7 @@ const hlsMixin = (Base = class {}) => class extends Base{
       this.#hls.attachMedia(this.#e);
       this.#hls.on(Hls.Events.MANIFEST_PARSED, () => {super.loadSubData?super.loadSubData():this.#e.dispatchEvent(new Event('streamStarted')); this.#cap&&this.#cap.attachMedia(this.#e);});
       this.#hls.on(Hls.Events.FRAG_PARSING_METADATA, (each, data) => {if (this.#cap) for(const sample of data.samples) this.#cap.pushID3v2Data(sample.pts, sample.data);});
+      this.#hls.on(Hls.Events.BUFFER_APPENDED, () => this.#skipStartGap());
       //Android版Firefoxは非キーフレームで切ったフラグメントMP4だとカクつくので避ける
       this.#onload = () => this.#waitForHlsStart(`${this.#e.initSrc}&${this.#params.toString()}&hls=${this.#createRandom()}${/Android.+Firefox/i.test(navigator.userAgent)?'':this.#hlsMp4Query}`,
         src => this.#hls.loadSource(src));
@@ -544,6 +546,12 @@ const hlsMixin = (Base = class {}) => class extends Base{
         };
       }
     }
+  }
+  // 映像が再生位置より後から始まるとcanplayが発生せず止まったままになるので、受信済みの先頭に進める
+  #skipStartGap(){
+    if (!this.#hls || this.#e.readyState !== 1 || this.#e.seeking || !this.#e.buffered.length) return;
+    const start = this.#e.buffered.start(0);
+    if (this.#e.currentTime < start) this.#e.currentTime = start;
   }
   #createRandom(bytes = 8) {
     const array = new Uint8Array(bytes);
