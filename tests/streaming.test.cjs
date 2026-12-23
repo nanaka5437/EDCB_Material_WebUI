@@ -192,3 +192,31 @@ test('current video detail errors do not restart the previous stream', async () 
     assert.equal(p.app.loading, false); assert.equal(p.isLoading, false);
   }
 });
+
+test('changing speed resumes from the position played at the previous speed', () => {
+  const { loader, e } = hls([]);
+  const ofssec = () => new URL(e.src).searchParams.get('ofssec');
+  loader.loadSource('api/xcode?recid=1'); loader.setSeek(100);
+  e.currentTime = 50; loader.setFast(2, 3); assert.equal(ofssec(), '150');
+  e.currentTime = 50; loader.setFast(1, 0); assert.equal(ofssec(), '250');
+});
+
+test('seeking inside the loaded range accounts for the playback speed', () => {
+  const { loader, e } = hls([]);
+  loader.loadSource('api/xcode?recid=1'); loader.setSeek(100); e.currentTime = 0; loader.setFast(2, 3);
+  const src = e.src; e.duration = 60; e.currentTime = 10;
+  loader.setSeek('180'); assert.equal(e.src, src); assert.equal(e.currentTime, 40);
+  loader.setSeek(230); assert.equal(new URL(e.src).searchParams.get('ofssec'), '230');
+});
+
+test('reloading within the first second restarts from the beginning instead of a percentage', () => {
+  const { loader, e } = hls([]);
+  loader.loadSource('api/xcode?recid=1'); e.currentTime = 0.5; loader.setOption(2);
+  const p = new URL(e.src).searchParams; assert.equal(p.get('offset'), null); assert.equal(p.get('ofssec'), null);
+  loader.setSeek(0.5); assert.equal(new URL(e.src).searchParams.get('offset'), '50');
+});
+
+test('directly played files can seek back to the beginning', () => {
+  const { loader, e } = hls([]); e.duration = 60;
+  for (const value of ['0', 0.5, 1, 30]) { e.currentTime = 45; loader.setSeek(value); assert.equal(e.currentTime, Number(value)); }
+});
