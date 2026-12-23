@@ -109,10 +109,11 @@ function sw(fail = false) {
   const handlers = {}, scope = 'https://example.test/E3/', stores = new Map([['e3-pwa-cache-v15', new Map([['old-shell', 'working']])]]);
   const state = { skipped: 0, claimed: 0, opened: [], windows: [] };
   const context = vm.createContext({ URL, console, navigator: {}, AbortSignal,
+    Request: class { constructor(url, options) { this.url = new URL(url, scope).href; this.cache = options?.cache; } },
     self: { registration: { scope }, addEventListener: (name, fn) => handlers[name] = fn,
       skipWaiting: async () => { state.skipped++; }, clients: { claim: async () => { state.claimed++; }, matchAll: async () => state.windows, openWindow: async url => state.opened.push(url) } },
     caches: { async open(name) { if (!stores.has(name)) stores.set(name, new Map()); return {
-      async addAll(assets) { if (fail) throw new Error('download failure'); for (const asset of assets) stores.get(name).set(new URL(asset, scope).href, asset); },
+      async addAll(assets) { if (fail) throw new Error('download failure'); for (const asset of assets) stores.get(name).set(new URL(asset.url ?? asset, scope).href, asset); },
     }; }, keys: async () => [...stores.keys()], delete: async name => stores.delete(name) },
   });
   vm.runInContext(workerSource, context);
@@ -189,4 +190,11 @@ test('failed reminder delivery is retained with backoff; success preserves remin
   r.retryAfter.clear(); const delivered = deferred(); r.notify = () => delivered.promise;
   const task = r.check(), next = { id: '2', startTime: now + 120000 }; r.list.push(next);
   delivered.resolve(true); await task; assert.equal(r.list.length, 1); assert.equal(r.list[0].id, '2');
+});
+
+test('installation downloads every asset again instead of reusing the HTTP cache', async () => {
+  const s = sw(); await lifecycle(s.handlers.install);
+  const cached = s.stores.get(s.name);
+  assert.equal(cached.size, s.assets.length);
+  for (const [url, request] of cached) assert.equal(request.cache, 'reload', url);
 });

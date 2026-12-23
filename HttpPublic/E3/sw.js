@@ -1,4 +1,4 @@
-const CACHE_NAME = 'e3-pwa-cache-v23';
+const CACHE_NAME = 'e3-pwa-cache-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -31,7 +31,8 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
+    // HTTPキャッシュに残った古いファイルを取り込まないよう、必ずサーバーから取得する
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
       .catch(async err => {
         await caches.delete(CACHE_NAME);
