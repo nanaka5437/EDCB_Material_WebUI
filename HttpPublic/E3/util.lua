@@ -1,5 +1,5 @@
 app='261223a'
-tsloader='261226a'
+tsloader='261226b'
 tsliveVersion='b4faef3'
 beer='5.0.3'
 mdc='1.1.4'

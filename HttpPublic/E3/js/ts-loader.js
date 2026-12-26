@@ -33,6 +33,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
   #mod;
   #done;
   #statsTime;
+  #video4K;
   #sameStatsCount;
   #currentReader;
   #wakeLock;
@@ -218,6 +219,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     return new Promise((resolve,reject) => {
       try {
         //自動再生ポリシー対策。   にならなかった。。。エラーではないため。
+        if (this.#video4K) this.#video4K.paused = false;
         this.#mod.setPaused(false);
         this.#paused = false;
         this.#e.dispatchEvent(new Event('play'));
@@ -230,6 +232,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
   }
   #pause(){
     this.#paused = true;
+    if (this.#video4K) this.#video4K.paused = true;
     this.#mod.setPaused(true);
     this.#e.dispatchEvent(new Event('pause'));
   }
@@ -238,6 +241,11 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     this.#e.removeAttribute('src');
     this.#e.initSrc = null;
     this.#cap&&this.#cap.detachMedia();
+  }
+  #resetDecoder(){
+    this.#video4K?.close();
+    this.#video4K = null;
+    this.#mod.reset();
   }
   #reset(){
     this.#pendingSrc = null;
@@ -249,7 +257,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     super.clear&&super.clear();
     if (!this.#mod) return;
     this.#pause();
-    this.#mod.reset();
+    this.#resetDecoder();
     //Androidでリセットすると再描画されないためとりあえず除外、モバイルでtsliveに対応してるのはAndroidのChromeだけなはずなのでisMobileで対応、他がwebgpu対応したら見直す
     if (navigator.userAgentData ? !navigator.userAgentData.mobile : !navigator.userAgent.match(/iPhone|iPad|Android.+Mobile/)) this.#e.getContext("webgpu").configure({device: this.#mod.preinitializedWebGPUDevice,format: navigator.gpu.getPreferredCanvasFormat(),alphaMode: "premultiplied",});
   }
@@ -271,7 +279,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     this.#currentReader = null;
     if (this.#ctrl) {
       this.#ctrl.abort();
-      this.#mod.reset();
+      this.#resetDecoder();
     }
     this.#initialize();
     this.#e.setAttribute('src', src);
@@ -431,6 +439,23 @@ const tsliveMixin = (Base = class {}) => class extends Base{
       await new Promise(resolve => setTimeout(resolve, 20));
       if (ctrl.signal.aborted) return;
     }
+    if (TsLive4K.isBroadcast(src)) {
+      const supported = await TsLive4K.supported();
+      if (ctrl.signal.aborted) return;
+      if (supported) {
+        this.#video4K = new TsLive4K(this.#mod, this.#e, this.#mod.preinitializedWebGPUDevice, error => {
+          this.#currentReader = null;
+          ctrl.abort();
+          this.#error = {code: this.#errorCode.DECODE, message: error.message};
+          this.#e.dispatchEvent(new Event('error'));
+        });
+        this.#video4K.paused = this.#paused;
+      } else {
+        this.#mod.resizeSwapChain(3840, 2160);
+      }
+    } else {
+      this.#mod.resizeSwapChain(1920, 1080);
+    }
     fetch(src,{signal:ctrl.signal}).then(response => {
       if (ctrl !== this.#ctrl || this.#destroyed) return;
       if (!response.ok){
@@ -456,7 +481,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
   #resetRead(){
     this.#currentReader = null;
     this.#ctrl.abort();
-    this.#mod.reset();
+    this.#resetDecoder();
     this.#startRead();
     this.#play();
   }

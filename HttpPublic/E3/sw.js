@@ -1,8 +1,9 @@
-const CACHE_NAME = 'e3-pwa-cache-v25';
+const CACHE_NAME = 'e3-pwa-cache-v26';
 const ASSETS = [
   './',
   './index.html',
   './js/app.js',
+  './js/ts-live-4k.js',
   './js/ts-loader.js',
   './js/hls.worker.js',
   './css/style.css',

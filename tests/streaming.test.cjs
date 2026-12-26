@@ -107,6 +107,7 @@ function tsLive() {
   const s = environment(), wasm = deferred();
   s.context.createWasmModule = () => wasm.promise;
   s.context.window = { createWasmModule: s.context.createWasmModule };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../HttpPublic/E3/js/ts-live-4k.js'), 'utf8'), s.context);
   const end = source.indexOf('class TsLive extends');
   const Loader = vm.runInNewContext(source.slice(source.indexOf('const tsliveMixin'), end) + '\ntsliveMixin()', s.context);
   s.loader = new Loader(s.e);
@@ -117,7 +118,7 @@ function tsLive() {
       setPaused(value) { s.pauses.push(value); },
       reset() { s.resets++; s.resetComplete = false; },
       isResetCompleted() { return s.resetComplete; },
-      setInputEnded() { s.inputEnded++; }
+      resizeSwapChain() {}, setInputEnded() { s.inputEnded++; }
     });
     await tick();
   };
