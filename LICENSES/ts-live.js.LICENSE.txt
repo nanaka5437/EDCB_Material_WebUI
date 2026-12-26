@@ -1,8 +1,14 @@
 The attached "ts-live.*" and "ts-live-misc.*" were brought from
-https://github.com/xtne6f/ts-live .
+https://github.com/nanaka5437/ts-live
+commit b4faef38052d1998d672eef42849fee37e8a338e (public/wasm).
+Build the playback module with yarn cmake:config and yarn cmake:build,
+and the standalone thumbnail module with yarn cmake:misc.
+The playback module also includes the MMT/TLV demuxer derived from
+SuperFashi/FFmpeg (LGPL-2.1-or-later).
 
 This project depends on projects with different licenses. In particular, please
-note that FFmpeg ( https://www.ffmpeg.org ) used internally is LGPL.
+note that FFmpeg ( https://www.ffmpeg.org ) used internally is LGPLv2.1 (
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html ).
 
 The original TS-Live! ( https://github.com/ts-live/ts-live ) is licensed under
 the following license:

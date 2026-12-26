@@ -110,7 +110,17 @@ function tsLive() {
   const end = source.indexOf('class TsLive extends');
   const Loader = vm.runInNewContext(source.slice(source.indexOf('const tsliveMixin'), end) + '\ntsliveMixin()', s.context);
   s.loader = new Loader(s.e);
-  s.ready = async () => { wasm.resolve({ setAudioGain() {}, setDetelecineMode() {}, pause() {}, resume() {}, setCaptionCallback() {}, setStatsCallback() {}, reset() {} }); await tick(); };
+  s.pauses = []; s.resets = 0; s.inputEnded = 0; s.resetComplete = true;
+  s.ready = async () => {
+    wasm.resolve({
+      setAudioGain() {}, setDetelecineMode() {}, setCaptionCallback() {}, setStatsCallback() {},
+      setPaused(value) { s.pauses.push(value); },
+      reset() { s.resets++; s.resetComplete = false; },
+      isResetCompleted() { return s.resetComplete; },
+      setInputEnded() { s.inputEnded++; }
+    });
+    await tick();
+  };
   return s;
 }
 
@@ -134,6 +144,46 @@ test('destroying TS-Live aborts its stream and ignores the late HTTP response', 
   s.loader.destroy(); assert.equal(s.requests[0].options.signal.aborted, true);
   s.requests[0].resolve({ ok: true, body: { getReader() { throw new Error('obsolete reader must not open'); } } });
   await tick(); assert.equal(s.events.includes('error'), false);
+});
+
+test('TS-Live pauses and resumes without reopening the stream', async () => {
+  const s = tsLive(); await s.ready(); s.loader.loadSource('api/view?id=1');
+  s.e.pause(); assert.equal(s.e.paused, true);
+  await s.e.play(); assert.equal(s.e.paused, false);
+  assert.deepEqual(s.pauses, [true, false, true, false]);
+  assert.equal(s.requests.length, 1); assert.equal(s.resets, 0);
+});
+
+test('TS-Live waits for decoder reset and discards superseded seeks and sources', async () => {
+  const s = tsLive(); await s.ready(); s.loader.loadSource('api/view?id=1');
+  s.loader.loadSource('api/view?id=2');
+  assert.ok(s.requests[0].options.signal.aborted); assert.equal(s.resets, 1);
+  s.loader.setSeek(12); s.loader.setSeek(34); await s.runTimers();
+  assert.equal(s.requests.length, 1);
+  s.resetComplete = true; await s.runTimers();
+  assert.equal(s.requests.length, 2);
+  const url = new URL(s.requests[1].src);
+  assert.equal(url.searchParams.get('id'), '2'); assert.equal(url.searchParams.get('ofssec'), '34');
+  s.loader.reset(); s.loader.loadSource('api/view?id=3'); await s.runTimers();
+  assert.equal(s.requests.length, 2);
+  s.loader.destroy(); s.resetComplete = true; await s.runTimers();
+  assert.equal(s.requests.length, 2); assert.equal(s.timers.size, 0);
+});
+
+test('TS-Live signals EOF for the active reader only', async () => {
+  const s = tsLive(); await s.ready();
+  s.context.navigator.wakeLock = { request: async () => ({ release() {} }) };
+  const open = async i => {
+    const read = deferred();
+    s.requests[i].resolve({ ok: true, body: { getReader: () => ({ read: () => read.promise }) } });
+    await tick(); return read;
+  };
+  s.loader.loadSource('api/view?id=1'); const old = await open(0);
+  s.loader.setSeek(10); old.resolve({ done: true }); await tick();
+  assert.equal(s.inputEnded, 0);
+  s.resetComplete = true; await s.runTimers();
+  const active = await open(1); active.resolve({ done: true }); await tick();
+  assert.equal(s.inputEnded, 1);
 });
 
 function player() {

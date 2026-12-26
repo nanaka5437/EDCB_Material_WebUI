@@ -184,7 +184,7 @@ EDCBの基本的な操作に加え、リモート視聴などの機能を提供�
 *   [aribb24.js](https://github.com/monyone/aribb24.js) - MIT License
 *   [danmaku.js](https://github.com/DIYgod/DPlayer) - MIT License
 *   [web-bml](https://github.com/otya128/web-bml) - MIT License（[xtne6f/web-bml](https://github.com/xtne6f/web-bml)に修正を加えた[nanaka5437/web-bml edcb/xtne6f-fixes](https://github.com/nanaka5437/web-bml/tree/edcb/xtne6f-fixes)からビルド）
-*   [TS-Live!](https://github.com/xtne6f/ts-live) - MIT License
+*   [TS-Live!](https://github.com/nanaka5437/ts-live) - MIT License
 
 ## SpecialThanks
 

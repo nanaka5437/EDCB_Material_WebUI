@@ -14,10 +14,10 @@ else
   f:close()
   if t=='.js' then
     -- "ts-live.js"に含まれる文字列ts-live.wasmを置換
-    s=s:gsub('(ts%-live)(%.wasm["\'])','%1.lua?t=%2')
+    s=s:gsub('(ts%-live)(%.wasm)(["\'])','%1.lua?t=%2&ver='..tsliveVersion..'%3')
   elseif t=='-misc.js' then
     -- "ts-live-misc.js"に含まれる文字列ts-live-misc.wasmを置換
-    s=s:gsub('(ts%-live)(%-misc%.wasm["\'])','%1.lua?t=%2')
+    s=s:gsub('(ts%-live)(%-misc%.wasm)(["\'])','%1.lua?t=%2&ver='..tsliveVersion..'%3')
   end
   ct=CreateContentBuilder(GZIP_THRESHOLD_BYTE)
   ct:Append(s)

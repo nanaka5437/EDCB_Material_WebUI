@@ -3,13 +3,13 @@ Legacy WebUI script.jsをベースに作成。
 
 以下必須ライブラリ
 ts-live
-【TS-Live!】ts-live.js https://github.com/xtne6f/ts-live
+【TS-Live!】ts-live.js https://github.com/nanaka5437/ts-live
 
 HlsLoader
 【HLS.js】hls.min.js https://github.com/video-dev/hls.js
 
 TsThumb
-【TS-Live!】ts-live-misc.js https://github.com/xtne6f/ts-live
+【TS-Live!】ts-live-misc.js https://github.com/nanaka5437/ts-live
 
 Datacast
 【DPlayer】danmaku.js https://github.com/DIYgod/DPlayer
@@ -134,12 +134,12 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     navigator.gpu.requestAdapter().then(adapter => adapter.requestDevice().then(device => {
       if (this.#destroyed) { device.destroy(); return; }
       return createWasmModule({preinitializedWebGPUDevice:device}).then(mod => {
-        if (this.#destroyed) { mod.pause(); device.destroy(); return; }
+        if (this.#destroyed) { mod.setPaused(true); device.destroy(); return; }
         this.#mod = mod;
         mod.setAudioGain(this.#muted?0:this.#volume);
         mod.setDetelecineMode(this.#detelecine);
         this.#updateDeinterlace();
-        mod.pause();
+        mod.setPaused(true);
         mod.setCaptionCallback((pts,ts,data) => this.#cap&&this.#cap.pushRawData(this.#statsTime+ts,data.slice()));
         mod.setStatsCallback(stats => {
           if (this.#destroyed) return;
@@ -218,7 +218,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     return new Promise((resolve,reject) => {
       try {
         //自動再生ポリシー対策。   にならなかった。。。エラーではないため。
-        this.#mod.resume();
+        this.#mod.setPaused(false);
         this.#paused = false;
         this.#e.dispatchEvent(new Event('play'));
         this.#e.dispatchEvent(new Event('playing'));
@@ -230,7 +230,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
   }
   #pause(){
     this.#paused = true;
-    this.#mod.pause();
+    this.#mod.setPaused(true);
     this.#e.dispatchEvent(new Event('pause'));
   }
   #clear(){
@@ -269,13 +269,16 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     }
     this.#pendingSrc = null;
     this.#currentReader = null;
-    this.#ctrl?.abort();
+    if (this.#ctrl) {
+      this.#ctrl.abort();
+      this.#mod.reset();
+    }
     this.#initialize();
     this.#e.setAttribute('src', src);
     this.#src = new URL(src, location.href);
     this.#src.searchParams.set('throttle', 1);
     this.#startRead();
-    this.#mod.resume();
+    this.#mod.setPaused(false);
     this.#paused = false;
   }
   #setOption(val, isTslive, onFallback = ()=>{}){
@@ -398,6 +401,7 @@ const tsliveMixin = (Base = class {}) => class extends Base{
     reader.read().then(r => {
       if (r.done){
         if (reader==this.#currentReader){
+          this.#mod.setInputEnded();
           this.#currentReader=null;
           if (this.#wakeLock){
             this.#wakeLock.release();
@@ -418,9 +422,16 @@ const tsliveMixin = (Base = class {}) => class extends Base{
       this.#e.dispatchEvent(new Event('error'));
     });
   }
-  #startRead(){
+  async #startRead(){
     const ctrl = this.#ctrl = new AbortController();
-    fetch(this.#src,{signal:ctrl.signal}).then(response => {
+    const src = new URL(this.#src);
+    ['ofssec','offset'].forEach(e => this.#src.searchParams.delete(e));
+    // デコーダーが古い入力を破棄するまで待つ。待機中の再シークや破棄を優先する。
+    while (!this.#mod.isResetCompleted()){
+      await new Promise(resolve => setTimeout(resolve, 20));
+      if (ctrl.signal.aborted) return;
+    }
+    fetch(src,{signal:ctrl.signal}).then(response => {
       if (ctrl !== this.#ctrl || this.#destroyed) return;
       if (!response.ok){
         if (response.status == 404){
@@ -441,7 +452,6 @@ const tsliveMixin = (Base = class {}) => class extends Base{
       this.#error = {code: this.#errorCode.NETWORK, message: e.message};
       this.#e.dispatchEvent(new Event('error'));
     });
-    ['ofssec','offset'].forEach(e => this.#src.searchParams.delete(e));
   }
   #resetRead(){
     this.#currentReader = null;
